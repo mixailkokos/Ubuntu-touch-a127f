@@ -15,23 +15,30 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y bc bison build-essential ccache curl flex git gnupg gperf imagemagick libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python3
 
-      - name: Download Halium script
+      - name: Find and Patch defconfig
+        id: config
         run: |
-          curl -L https://githubusercontent.com -o /tmp/check-kernel-config
-          chmod +x /tmp/check-kernel-config
-
-      - name: Patch defconfig
-        run: |
-          CONFIG_FILE=$(find arch/arm64/configs -name "*a12*" -o -name "*exynos850*" | head -n 1)
-          echo "Found config: $CONFIG_FILE"
-          /tmp/check-kernel-config "$CONFIG_FILE" -w || true
-          /tmp/check-kernel-config "$CONFIG_FILE" -w || true
+          CONFIG_PATH=$(find arch/arm64/configs -name "*a12*" -o -name "*exynos850*" | head -n 1)
+          CONFIG_NAME=$(basename "$CONFIG_PATH")
+          echo "Found config: $CONFIG_NAME"
+          echo "name=$CONFIG_NAME" >> $GITHUB_OUTPUT
+          chmod +x scripts/config
+          ./scripts/config --file "$CONFIG_PATH" \
+            -e NAMESPACES -e UTS_NS -e IPC_NS -e PID_NS -e NET_NS -e USER_NS \
+            -e CGROUPS -e CGROUP_DEVICE -e CGROUP_FREEZER -e CGROUP_SCHED -e CPUSETS -e MEMCG \
+            -e SYSVIPC -e POSIX_MQUEUE -e DEVPTS_MULTIPLE_INSTANCES \
+            -e SECURITY_APPARMOR -e DEFAULT_SECURITY_APPARMOR \
+            -e ANDROID_BINDER_IPC -e ASHMEM \
+            -e OVERLAY_FS -e SQUASHFS -e SQUASHFS_XZ -e TMPFS_POSIX_ACL \
+            -e INOTIFY_USER -e FANOTIFY -e FHANDLE \
+            -e SECCOMP -e SECCOMP_FILTER \
+            -d ANDROID_PARANOID_NETWORK
 
       - name: Build Kernel
         uses: dabao1955/kernel_build_action@main
         with:
           kernel-url: ./
-          config: a12s_defconfig
+          config: ${{ steps.config.outputs.name }}
           arch: arm64
           aosp-clang: true
           anykernel3: false
