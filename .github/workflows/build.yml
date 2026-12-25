@@ -1,0 +1,45 @@
+# name: Build Halium Kernel for SM-A127F
+
+on:
+  workflow_dispatch: # Позволяет запускать сборку вручную кнопкой
+
+jobs:
+  build-kernel:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Скачивание исходников ядра
+        uses: actions/checkout@v4
+
+      - name: Установка зависимостей для сборки
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache curl flex git gnupg gperf imagemagick libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python3
+
+      - name: Скачивание скрипта проверки конфигурации Halium
+        run: |
+          git clone https://github.com /tmp/halium-boot
+          chmod +x /tmp/halium-boot/check-kernel-config
+
+      - name: Патчинг defconfig для Ubuntu Touch
+        run: |
+          # Укажите актуальный путь к defconfig вашего ядра для a12s / a127f
+          CONFIG_PATH="arch/arm64/configs/a12s_defconfig"
+          /tmp/halium-boot/check-kernel-config $CONFIG_PATH -w || true
+          /tmp/halium-boot/check-kernel-config $CONFIG_PATH -w || true
+
+      - name: Компиляция ядра
+        uses: dabao1955/kernel_build_action@main
+        with:
+          kernel-url: ./
+          config: a12s_defconfig
+          arch: arm64
+          aosp-clang: true
+          anykernel3: false
+
+      - name: Загрузка готового ядра в артефакты
+        uses: actions/upload-artifact@v4
+        with:
+          name: halium-kernel-a127f
+          path: |
+            out/arch/arm64/boot/Image*
+            out/arch/arm64/boot/dtb*
